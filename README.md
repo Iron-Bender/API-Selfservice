@@ -51,10 +51,15 @@ On startup the API creates the schema, runs migrations, seeds the default cost c
 
 PostgreSQL 13+, one schema per environment (`DB_SCHEMA`, default `api_selfservice`). Migrations live in [packages/db/drizzle](packages/db/drizzle) and are tracked in `<DB_SCHEMA>.__migrations`.
 
+Migrations run automatically: on every start the API applies all pending migrations and the seed before it accepts requests. Running them by hand is optional.
+
+`pnpm db:migrate` and `pnpm db:seed` do not read `.env`; load it into the shell first (`set -a; . ./.env; set +a`) or pass `DATABASE_URL` and `DB_SCHEMA` inline.
+
 Set up (local):
 
 ```bash
 docker compose up -d postgres   # Postgres on :5433 (DATABASE_URL in .env.example)
+set -a; . ./.env; set +a        # export DATABASE_URL, DB_SCHEMA
 pnpm db:migrate                 # creates the schema and applies all migrations
 pnpm db:seed                    # default cost center 1111 1111 (idempotent)
 ```
@@ -64,6 +69,7 @@ pnpm db:seed                    # default cost center 1111 1111 (idempotent)
 Update after a pull:
 
 ```bash
+set -a; . ./.env; set +a
 pnpm db:migrate                 # applies only new migrations; or just restart the API
 ```
 
@@ -137,7 +143,7 @@ Use this when the app should run against an existing Postgres (e.g. the LiteLLM 
 
    ```bash
    sudo docker compose -f docker-compose.app.yml up -d --build   # server
-   pnpm db:migrate && pnpm db:seed && pnpm dev                   # or locally
+   pnpm dev                                                      # or locally
    ```
 
 8. **Check** the log for `API-Selfservice API listening` and the applied migrations:
@@ -147,6 +153,13 @@ Use this when the app should run against an existing Postgres (e.g. the LiteLLM 
    ```
 
 Updates work as on any server: pull, rebuild, restart; pending migrations run on start.
+
+To migrate an external database by hand without starting the app (e.g. before a rollout, from a machine with the repo checked out):
+
+```bash
+DATABASE_URL='postgres://api_selfservice:<password>@<host>:5432/litellm' \
+DB_SCHEMA=api_selfservice pnpm db:migrate
+```
 
 ### Server / production
 
